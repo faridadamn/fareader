@@ -33,6 +33,14 @@ export function getSql() {
   return sqlClient;
 }
 
+// Postgres.js tagged queries are lazy. Await each before starting the next
+// to avoid query pipelining on the Supabase transaction pooler.
+async function sequentialQueries(queries) {
+  const results = [];
+  for (const query of queries) results.push(await query);
+  return results;
+}
+
 export function applyCors(request, response) {
   const origin = request.headers.origin;
   const allowAll = allowedOrigins.has("*");
@@ -71,7 +79,7 @@ export async function loadHealth() {
 
 export async function loadMeta() {
   const sql = getSql();
-  const [stats, categories] = await Promise.all([
+  const [stats, categories] = await sequentialQueries([
     sql`
       SELECT count(*)::int AS total
       FROM books b
@@ -215,7 +223,7 @@ export async function loadTopics(url) {
       )`
     : sql`true`;
 
-  const [countRows, items] = await Promise.all([
+  const [countRows, items] = await sequentialQueries([
     sql`SELECT count(*)::int AS total FROM topics t WHERE ${queryFilter}`,
     sql`
       SELECT
