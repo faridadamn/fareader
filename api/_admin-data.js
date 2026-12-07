@@ -1,34 +1,9 @@
-import postgres from "postgres";
+import { getDatabaseSql } from "./_db.js";
 
 const adminPassword = process.env.ADMIN_PASSWORD || "";
-let sqlClient;
+export const getSql = getDatabaseSql;
 
-export function getSql() {
-  if (!process.env.DATABASE_URL) {
-    throw new Error("DATABASE_URL belum diset di environment Vercel.");
-  }
-  if (!sqlClient) {
-    // Vercel instances must not reserve a Supabase backend session while idle.
-    // Reuse the existing secret; change only the shared pooler's session port.
-    const databaseUrl = new URL(process.env.DATABASE_URL);
-    if (databaseUrl.hostname.endsWith(".pooler.supabase.com") &&
-        (!databaseUrl.port || databaseUrl.port === "5432")) {
-      databaseUrl.port = "6543";
-    }
-    sqlClient = postgres(databaseUrl.toString(), {
-      ssl: { rejectUnauthorized: false },
-      max: 1,
-      prepare: false,
-      max_pipeline: 1,
-      connect_timeout: 20,
-      idle_timeout: 10,
-    });
-  }
-  return sqlClient;
-}
-
-// Postgres.js tagged queries are lazy. Await each before starting the next
-// to avoid query pipelining on the Supabase transaction pooler.
+// Keep query batches sequential to bound per-request database load.
 async function sequentialQueries(queries) {
   const results = [];
   for (const query of queries) results.push(await query);
@@ -336,8 +311,8 @@ export async function loadBooks(url) {
           b.status,
           b.rights_verified,
           coalesce(
-            array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL),
-            ARRAY[]::citext[]
+            (array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL))::text[],
+            ARRAY[]::text[]
           ) AS categories,
           count(DISTINCT bs.id)::int AS section_count,
           count(DISTINCT ci.id) FILTER (WHERE ci.resolved = false)::int
@@ -372,8 +347,8 @@ export async function loadBook(slug) {
       src.source_url,
       src.metadata->>'purchase_url' AS purchase_url,
       coalesce(
-        array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL),
-        ARRAY[]::citext[]
+        (array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL))::text[],
+        ARRAY[]::text[]
       ) AS categories,
       (
         SELECT after_data->>'notes'
