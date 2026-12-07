@@ -27,6 +27,14 @@ export function getSql() {
   return sqlClient;
 }
 
+// Postgres.js tagged queries are lazy. Await each before starting the next
+// to avoid query pipelining on the Supabase transaction pooler.
+async function sequentialQueries(queries) {
+  const results = [];
+  for (const query of queries) results.push(await query);
+  return results;
+}
+
 export function applyCors(request, response) {
   const origin = request.headers.origin;
   if (origin) response.setHeader("Access-Control-Allow-Origin", origin);
@@ -149,7 +157,7 @@ async function refreshBookStats(tx, bookId) {
 
 export async function loadStats() {
   const sql = getSql();
-  const [books, knowledge, insights] = await Promise.all([sql`
+  const [books, knowledge, insights] = await sequentialQueries([sql`
     SELECT
       count(*)::int AS total,
       count(*) FILTER (WHERE status = 'ready_for_review')::int
@@ -191,7 +199,7 @@ export async function loadAdminContent(url, resource) {
       return item || null;
     }
     const filter = query ? sql`(coalesce(t.title,'') ILIKE ${pattern} OR coalesce(t.categories::text,'') ILIKE ${pattern})` : sql`true`;
-    const [count, items] = await Promise.all([
+    const [count, items] = await sequentialQueries([
       sql`SELECT count(*)::int AS total FROM topics t WHERE ${filter}`,
       sql`SELECT t.id, t.title, t.categories, t.points, t.created_at,
         EXISTS(SELECT 1 FROM notes n WHERE n.topic_id=t.id) AS has_note
@@ -208,7 +216,7 @@ export async function loadAdminContent(url, resource) {
       return item || null;
     }
     const filter = query ? sql`(coalesce(d.title,'') ILIKE ${pattern} OR coalesce(d.thesis,'') ILIKE ${pattern})` : sql`true`;
-    const [count, items] = await Promise.all([
+    const [count, items] = await sequentialQueries([
       sql`SELECT count(*)::int AS total FROM content_drafts d WHERE ${filter}`,
       sql`SELECT d.id, d.title, d.thesis, d.content_types, d.format, d.status, d.created_at
         FROM content_drafts d WHERE ${filter} ORDER BY d.created_at DESC NULLS LAST
@@ -387,7 +395,7 @@ export async function loadBook(slug) {
     GROUP BY b.id, src.source_url, src.metadata
   `;
   if (!book) return null;
-  const [sections, issues] = await Promise.all([
+  const [sections, issues] = await sequentialQueries([
     sql`
       SELECT id, order_index, title, heading_label, content, word_count,
              source_page_start, source_page_end
