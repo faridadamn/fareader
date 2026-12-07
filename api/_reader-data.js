@@ -254,7 +254,6 @@ export async function loadTopicDetail(topicId) {
 export async function loadInsights(url) {
   const sql = getSql();
   const query = (url.searchParams.get("q") || "").trim();
-  const limit = Math.min(60, Math.max(1, Number(url.searchParams.get("limit") || 24)));
   const pattern = `%${query}%`;
   const queryFilter = query
     ? sql`(d.title ILIKE ${pattern} OR d.thesis ILIKE ${pattern} OR d.content_markdown ILIKE ${pattern})`
@@ -264,9 +263,8 @@ export async function loadInsights(url) {
       d.published_at, d.created_at,
       greatest(1, ceil(length(coalesce(d.content_markdown, '')) / 1000.0))::int AS reading_time_minutes
     FROM content_drafts d
-    WHERE d.status IN ('draft', 'published') AND ${queryFilter}
+    WHERE d.status = 'published' AND ${queryFilter}
     ORDER BY d.published_at DESC NULLS LAST, d.created_at DESC
-    LIMIT ${limit}
   `;
   return { items, total: items.length };
 }
@@ -279,7 +277,7 @@ export async function loadInsightDetail(insightId) {
       s.title AS source_title, s.author AS source_author
     FROM content_drafts d
     LEFT JOIN content_sources s ON s.id = d.source_id
-    WHERE d.id = ${insightId} AND d.status IN ('draft', 'published')
+    WHERE d.id = ${insightId} AND d.status = 'published'
     LIMIT 1
   `;
   return insight || null;
