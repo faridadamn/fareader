@@ -592,11 +592,11 @@ async function loadKnowledge({ reset = state.knowledgePage === 1 } = {}) {
 async function loadInsights() {
   elements.insightMeta.textContent = "Memuat insight…";
   try {
-    const params = new URLSearchParams({ q: elements.searchInput.value.trim(), limit: 60 });
+    const params = new URLSearchParams({ q: elements.searchInput.value.trim() });
     params.set("resource", "insights");
     const payload = await getJson(`/api/topics?${params}`);
-    state.insightItems = payload.items;
-    elements.insightMeta.textContent = `${formatNumber.format(payload.total)} insight tersedia`;
+    state.insightItems = payload.items.filter((item) => item.status === "published");
+    elements.insightMeta.textContent = `${formatNumber.format(state.insightItems.length)} insight tersedia`;
     renderInsights();
     renderHome();
   } catch (error) {
@@ -607,7 +607,7 @@ async function loadInsights() {
 function insightCard(insight, compact = false) {
   return `
     <article class="insight-card ${compact ? "compact" : ""}">
-      <div class="tag-row">${insight.status === "draft" ? tag("Draft", "draft-tag") : ""}${(insight.content_types || []).slice(0, 2).map((value) => tag(value)).join("")}</div>
+      <div class="tag-row">${(insight.content_types || []).slice(0, 2).map((value) => tag(value)).join("")}</div>
       <h3>${escapeHtml(insight.title || "Tanpa judul")}</h3>
       <p>${escapeHtml(insight.thesis || "Gagasan pilihan dari FA Reader.")}</p>
       <footer><span>${insight.reading_time_minutes || 1} menit baca</span><button type="button" class="ghost-button" data-open-insight="${escapeHtml(insight.id)}">Baca</button></footer>
@@ -671,6 +671,7 @@ async function openInsightDetail(insightId) {
   elements.insightDetail.innerHTML = `<div class="knowledge-detail-loading">Memuat insight…</div>`;
   try {
     const insight = await getJson(`/api/topics?resource=insights&id=${encodeURIComponent(insightId)}`);
+    if (insight.status !== "published") throw new Error("Insight belum tersedia.");
     const postContent = Array.isArray(insight.posts) && insight.posts.length
       ? insight.posts
         .slice()
@@ -679,7 +680,7 @@ async function openInsightDetail(insightId) {
         .join('<hr class="insight-divider">')
       : `<p>${markdownToHtml(insight.content_markdown)}</p>`;
     elements.insightDetail.innerHTML = `
-      <header class="knowledge-detail-header"><div class="tag-row">${insight.status === "draft" ? tag("Draft", "draft-tag") : ""}</div><p class="eyebrow">Insight</p><h1>${escapeHtml(insight.title)}</h1></header>
+      <header class="knowledge-detail-header"><div class="tag-row"></div><p class="eyebrow">Insight</p><h1>${escapeHtml(insight.title)}</h1></header>
       <div class="reader-body"><div class="reader-content knowledge-detail-content insight-content">${postContent}</div></div>
       ${nextInsightButton(insightId)}`;
     wireNextInsight(elements.insightDetail);
