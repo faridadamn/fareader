@@ -8,11 +8,20 @@ export function getSql() {
     throw new Error("DATABASE_URL belum diset di environment Vercel.");
   }
   if (!sqlClient) {
-    sqlClient = postgres(process.env.DATABASE_URL, {
+    // Vercel instances must not reserve a Supabase backend session while idle.
+    // Reuse the existing secret; change only the shared pooler's session port.
+    const databaseUrl = new URL(process.env.DATABASE_URL);
+    if (databaseUrl.hostname.endsWith(".pooler.supabase.com") &&
+        (!databaseUrl.port || databaseUrl.port === "5432")) {
+      databaseUrl.port = "6543";
+    }
+    sqlClient = postgres(databaseUrl.toString(), {
       ssl: { rejectUnauthorized: false },
-      max: 5,
+      max: 1,
+      prepare: false,
+      max_pipeline: 1,
       connect_timeout: 20,
-      idle_timeout: 30,
+      idle_timeout: 10,
     });
   }
   return sqlClient;
