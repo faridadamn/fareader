@@ -14,6 +14,7 @@ import {
   handleGenerate,
   handleModels,
 } from "../../_admin-insight.js";
+import { studioRequest } from "../../_admin-studio.js";
 import { loadCalendar, findDrafts, savePlan } from "../../_admin-calendar.js";
 import { loadBookSections } from "../../_admin-ai.js";
 
@@ -25,6 +26,10 @@ export default async function handler(request, response) {
     const resource = String(url.searchParams.get("resource") || "books");
     const action = String(url.searchParams.get("action") || "").trim();
 
+    if (resource === "studio") {
+      const body = ["POST","PATCH"].includes(request.method) ? await readJsonBody(request) : null;
+      return sendJson(request,response,request.method === "POST" ? 201 : 200,await studioRequest(request.method,url.searchParams,body));
+    }
     if (resource === "calendar") {
       if (request.method === "GET") {
         const result = action === "drafts"
@@ -85,3 +90,4 @@ export default async function handler(request, response) {
     return sendError(request, response, error);
   }
 }
+

@@ -68,6 +68,7 @@ function renderDraft(){const container=$("selectedDraft");container.replaceChild
 async function searchDrafts(){let token=++state.search;const results=$("draftResults");results.textContent="Mencari draft…";try{const data=await api(`&action=drafts&q=${encodeURIComponent($("draftSearch").value.trim())}`);if(token!==state.search||!editor.open)return;results.replaceChildren();if(!data.items.length){results.textContent="Tidak ada draft yang cocok.";return;}for(const draft of data.items){const button=document.createElement("button");button.type="button";button.className="draft-row";const title=document.createElement("span");title.textContent=draft.title;const status=document.createElement("small");status.textContent=draft.status;button.append(title,status);button.addEventListener("click",()=>{state.draft=draft;if(!field("title").value.trim())field("title").value=draft.title;if(!field("format").value.trim())field("format").value=draft.format||"";renderDraft();});results.append(button);}}
   catch(err){if(token===state.search&&editor.open)results.textContent=err.message;}}
 function openEditor(item=null,date=state.day){
+  if(item?.idea_id){document.dispatchEvent(new CustomEvent("studio:edit-asset",{detail:{ideaId:item.idea_id,assetId:item.id}}));return;}
   state.edit=item;state.draft=item?.draft_id?{id:item.draft_id,title:item.draft_title||"Insight terhubung",status:item.draft_status}:null;form.reset();
   $("editorTitle").textContent=item?"Edit rencana konten":"Rencanakan konten";
   const defaults={title:"",planned_date:date,channel:"Threads",category:"",format:"",objective:"",brief:"",cta:"",assignee:"",status:"planned"};
@@ -87,4 +88,6 @@ $("studio").addEventListener("click",e=>{const target=e.target.closest("[data-da
 $("newPlan").addEventListener("click",()=>openEditor());$("prevMonth").addEventListener("click",()=>moveMonth(-1));$("nextMonth").addEventListener("click",()=>moveMonth(1));$("today").addEventListener("click",()=>{state.month=today.slice(0,7);state.day=today;state.items=[];render();load();});$("reload").addEventListener("click",load);
 $("channelFilter").addEventListener("change",render);$("statusFilter").addEventListener("change",render);
 $("viewCalendar").addEventListener("click",()=>{state.view="calendar";render();});$("viewPipeline").addEventListener("click",()=>{state.view="pipeline";render();});
+document.addEventListener("studio:refresh-calendar",load);
 if(!sessionStorage.getItem(sessionKey))location.replace("/admin/");else load();
+

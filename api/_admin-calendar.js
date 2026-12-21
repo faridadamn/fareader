@@ -1,6 +1,6 @@
 import { getSql } from "./_admin-data.js";
 
-const channels = new Set(["Threads", "Instagram", "LinkedIn", "FAReader", "Other"]);
+const channels = new Set(["Threads", "Instagram", "LinkedIn", "FAReader", "Other", "YouTube", "TikTok", "Podcast", "Facebook", "X"]);
 const statuses = new Set(["planned", "production", "review", "ready", "published", "cancelled"]);
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const fail = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
@@ -74,7 +74,7 @@ export async function savePlan(body, id = null) {
       if (id === null) {
         [result] = await tx`INSERT INTO public.content_calendar (planned_date, title, channel, category, format, objective, brief, cta, assignee, status, draft_id) VALUES (${p.planned_date}::date, ${p.title}, ${p.channel}, ${p.category}, ${p.format}, ${p.objective}, ${p.brief}, ${p.cta}, ${p.assignee}, ${p.status}, ${p.draft_id}::uuid) RETURNING *, planned_date::text AS planned_date`;
       } else {
-        [result] = await tx`UPDATE public.content_calendar SET planned_date = ${p.planned_date}::date, title = ${p.title}, channel = ${p.channel}, category = ${p.category}, format = ${p.format}, objective = ${p.objective}, brief = ${p.brief}, cta = ${p.cta}, assignee = ${p.assignee}, status = ${p.status}, draft_id = ${p.draft_id}::uuid, updated_at = now(), version = version + 1 WHERE id = ${id}::uuid AND version = ${body.version} RETURNING *, planned_date::text AS planned_date`;
+        [result] = await tx`UPDATE public.content_calendar SET planned_date = ${p.planned_date}::date, title = ${p.title}, channel = ${p.channel}, category = ${p.category}, format = ${p.format}, objective = ${p.objective}, brief = ${p.brief}, cta = ${p.cta}, assignee = ${p.assignee}, status = ${p.status}, draft_id = ${p.draft_id}::uuid, updated_at = now(), version = version + 1 WHERE id = ${id}::uuid AND version = ${body.version} AND idea_id IS NULL RETURNING *, planned_date::text AS planned_date`;
         if (!result) throw fail("Rencana sudah berubah atau tidak ditemukan. Muat ulang kalender sebelum menyimpan.", 409);
       }
       return result;
@@ -84,3 +84,4 @@ export async function savePlan(body, id = null) {
     throw error;
   }
 }
+
