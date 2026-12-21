@@ -14,6 +14,7 @@ import {
   handleGenerate,
   handleModels,
 } from "../../_admin-insight.js";
+import { loadCalendar, findDrafts, savePlan } from "../../_admin-calendar.js";
 import { loadBookSections } from "../../_admin-ai.js";
 
 export default async function handler(request, response) {
@@ -23,6 +24,18 @@ export default async function handler(request, response) {
     const url = requestUrl(request);
     const resource = String(url.searchParams.get("resource") || "books");
     const action = String(url.searchParams.get("action") || "").trim();
+
+    if (resource === "calendar") {
+      if (request.method === "GET") {
+        const result = action === "drafts"
+          ? await findDrafts(url.searchParams.get("q") || "")
+          : await loadCalendar(url.searchParams.get("month"));
+        return sendJson(request, response, 200, result);
+      }
+      if (request.method === "POST") return sendJson(request, response, 201, await savePlan(await readJsonBody(request)));
+      if (request.method === "PATCH") return sendJson(request, response, 200, await savePlan(await readJsonBody(request), String(url.searchParams.get("id") || "")));
+      return sendJson(request, response, 405, { error: "Method not allowed" });
+    }
 
     // ===== resource insights/topics: PATCH (update), POST (create/generate), GET (list/detail)
     if (resource !== "books") {

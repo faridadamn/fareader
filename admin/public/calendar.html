@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Lexis Content Studio — FAReader Admin</title>
+  <link rel="stylesheet" href="/admin/calendar.css">
+</head>
+<body>
+  <header class="top"><a href="/admin/" class="brand"><img src="/assets/fa-reader-logo.png?v=83e4764" alt="FAReader"><span>Lexis Studio</span></a><a href="/admin/" class="back">← Admin Konten</a></header>
+  <main id="studio" hidden>
+    <div class="heading"><div><h1>Content Calendar</h1><p>Rencanakan publikasi dan kelola produksi Lexis Insight.</p></div><button id="newPlan" class="primary" type="button">＋ Rencanakan konten</button></div>
+    <div class="stats" id="calendarStats"></div>
+    <div class="toolbar"><div class="month"><button id="prevMonth" type="button" aria-label="Bulan sebelumnya">‹</button><h2 id="monthTitle"></h2><button id="nextMonth" type="button" aria-label="Bulan berikutnya">›</button><button id="today" type="button">Hari ini</button></div><div class="views"><button id="viewCalendar" type="button" aria-pressed="true">Kalender</button><button id="viewPipeline" type="button" aria-pressed="false">Pipeline</button></div></div>
+    <div class="filters"><label>Channel <select id="channelFilter"><option value="all">Semua</option><option>Threads</option><option>Instagram</option><option>LinkedIn</option><option>FAReader</option><option>Other</option></select></label><label>Status <select id="statusFilter"><option value="all">Semua aktif</option><option value="planned">Planned</option><option value="production">Produksi</option><option value="review">Review</option><option value="ready">Siap post</option><option value="published">Sudah post</option><option value="cancelled">Dibatalkan</option></select></label><button id="reload" type="button">Muat ulang</button><span id="resultText" role="status"></span></div>
+    <div id="errorBox" role="alert" hidden></div>
+    <div id="calendar" class="calendar" aria-label="Kalender bulanan"></div>
+    <div id="pipeline" class="pipeline" hidden></div>
+    <section id="dayDetail" class="day-detail" aria-live="polite"></section>
+  </main>
+  <div id="loading" role="status" class="loading">Memuat kalender…</div>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <form id="planForm">
+      <div class="editorHead"><div><h2 id="editorTitle">Rencana konten</h2><p>Jadwal ini tidak akan memublikasikan konten secara otomatis.</p></div><button type="button" id="closeEditor" aria-label="Tutup">×</button></div>
+      <div class="formBody">
+        <label>Judul <input name="title" required maxlength="500" placeholder="Topik atau judul konten"></label>
+        <div class="formGrid"><label>Tanggal publikasi <input type="date" name="planned_date" required min="2000-01-01" max="2099-12-31"></label><label>Channel <select name="channel"><option>Threads</option><option>Instagram</option><option>LinkedIn</option><option>FAReader</option><option>Other</option></select></label><label>Pilar konten <input name="category" maxlength="100" placeholder="Psikologi, bisnis…"></label><label>Format <input name="format" maxlength="100" placeholder="Utas, carousel, infografis…"></label><label>Tujuan <input name="objective" maxlength="300" placeholder="Traffic FAReader, engagement…"></label><label>PIC / agent <input name="assignee" maxlength="150" placeholder="Lexis Content Agent"></label><label>Status produksi / posting <select name="status"><option value="planned">Planned</option><option value="production">Produksi</option><option value="review">Review</option><option value="ready">Siap post</option><option value="published">Sudah post (manual)</option><option value="cancelled">Dibatalkan</option></select></label><label>CTA <input name="cta" maxlength="500" placeholder="Baca selengkapnya di FAReader"></label></div>
+        <label>Brief / catatan <textarea name="brief" rows="3" maxlength="8000" placeholder="Arahan untuk agent, sumber, angle, atau kebutuhan visual"></textarea></label>
+        <fieldset><legend>Hubungkan Insight yang sudah ada</legend><div id="selectedDraft"></div><label>Cari judul draft <input type="search" id="draftSearch" maxlength="160" placeholder="Cari dari bank Insight"></label><div id="draftResults" class="draft-results" role="region" aria-label="Hasil pencarian insight"></div></fieldset>
+      </div>
+      <div class="editorFoot"><span id="formStatus" role="status"></span><button type="submit" id="savePlan" class="primary">Simpan rencana</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/admin/calendar.js"></script>
+</body>
+</html>
