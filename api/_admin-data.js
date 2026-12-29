@@ -300,35 +300,58 @@ export async function loadBooks(url) {
         OFFSET ${offset}
       `
     : await sql`
+        WITH page AS (
+          SELECT
+            b.id,
+            b.slug,
+            b.title,
+            b.original_author,
+            b.page_count,
+            b.word_count,
+            b.reading_time_minutes,
+            b.status,
+            b.rights_verified
+          FROM books b
+          WHERE ${queryFilter} AND ${statusFilter} AND ${decisionFilter}
+          ORDER BY
+            CASE WHEN b.status = 'needs_review' THEN 0 ELSE 1 END,
+            b.title
+          LIMIT ${pageSize}
+          OFFSET ${offset}
+        )
         SELECT
-          b.id,
-          b.slug,
-          b.title,
-          b.original_author,
-          b.page_count,
-          b.word_count,
-          b.reading_time_minutes,
-          b.status,
-          b.rights_verified,
-          coalesce(
-            (array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL))::text[],
-            ARRAY[]::text[]
-          ) AS categories,
-          count(DISTINCT bs.id)::int AS section_count,
-          count(DISTINCT ci.id) FILTER (WHERE ci.resolved = false)::int
-            AS issue_count
-        FROM books b
-        LEFT JOIN book_sections bs ON bs.book_id = b.id
-        LEFT JOIN book_categories bc ON bc.book_id = b.id
-        LEFT JOIN categories c ON c.id = bc.category_id
-        LEFT JOIN content_issues ci ON ci.book_id = b.id
-        WHERE ${queryFilter} AND ${statusFilter} AND ${decisionFilter}
-        GROUP BY b.id
+          p.id,
+          p.slug,
+          p.title,
+          p.original_author,
+          p.page_count,
+          p.word_count,
+          p.reading_time_minutes,
+          p.status,
+          p.rights_verified,
+          coalesce(cat.categories, ARRAY[]::text[]) AS categories,
+          coalesce(sec.section_count, 0)::int AS section_count,
+          coalesce(iss.issue_count, 0)::int AS issue_count
+        FROM page p
+        LEFT JOIN LATERAL (
+          SELECT array_agg(c.name ORDER BY c.name)::text[] AS categories
+          FROM book_categories bc
+          JOIN categories c ON c.id = bc.category_id
+          WHERE bc.book_id = p.id
+        ) cat ON true
+        LEFT JOIN LATERAL (
+          SELECT count(*)::int AS section_count
+          FROM book_sections bs
+          WHERE bs.book_id = p.id
+        ) sec ON true
+        LEFT JOIN LATERAL (
+          SELECT count(*) FILTER (WHERE ci.resolved = false)::int AS issue_count
+          FROM content_issues ci
+          WHERE ci.book_id = p.id
+        ) iss ON true
         ORDER BY
-          CASE WHEN b.status = 'needs_review' THEN 0 ELSE 1 END,
-          b.title
-        LIMIT ${pageSize}
-        OFFSET ${offset}
+          CASE WHEN p.status = 'needs_review' THEN 0 ELSE 1 END,
+          p.title
       `;
   return {
     items: rows.map(mapBook),
