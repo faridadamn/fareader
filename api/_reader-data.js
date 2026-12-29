@@ -133,39 +133,62 @@ export async function loadBooks(url) {
       WHERE pe.occurred_at >= now() - interval '30 days'
         AND pe.event_name IN ('book_opened', 'book_completed')
       GROUP BY pe.book_id
+    ),
+    page AS (
+      SELECT
+        b.id,
+        b.slug,
+        b.title,
+        b.original_author,
+        b.description,
+        b.cover_url,
+        b.word_count,
+        b.reading_time_minutes,
+        b.status,
+        b.created_at,
+        coalesce(es.total_opens_30d, 0)::int AS total_opens_30d,
+        coalesce(es.unique_readers_30d, 0)::int AS unique_readers_30d,
+        coalesce(es.completions_30d, 0)::int AS completions_30d,
+        (
+          coalesce(es.unique_readers_30d, 0) * 5
+          + coalesce(es.total_opens_30d, 0)
+          + coalesce(es.completions_30d, 0) * 8
+        )::int AS popularity_score
+      FROM books b
+      LEFT JOIN event_stats es ON es.book_id = b.id
+      WHERE ${visibleBookFilter(sql, "b")} AND ${queryFilter} AND ${categoryFilter}
+      ORDER BY ${orderBy}
+      LIMIT ${pageSize}
+      OFFSET ${offset}
     )
     SELECT
-      b.slug,
-      b.title,
-      b.original_author,
-      b.description,
-      b.cover_url,
-      b.word_count,
-      b.reading_time_minutes,
-      b.status,
-      coalesce(es.total_opens_30d, 0)::int AS total_opens_30d,
-      coalesce(es.unique_readers_30d, 0)::int AS unique_readers_30d,
-      coalesce(es.completions_30d, 0)::int AS completions_30d,
-      (
-        coalesce(es.unique_readers_30d, 0) * 5
-        + coalesce(es.total_opens_30d, 0)
-        + coalesce(es.completions_30d, 0) * 8
-      )::int AS popularity_score,
-      coalesce(
-        (array_agg(DISTINCT c.name) FILTER (WHERE c.id IS NOT NULL))::text[],
-        ARRAY[]::text[]
-      ) AS categories,
-      count(DISTINCT bs.id)::int AS section_count
-    FROM books b
-    LEFT JOIN event_stats es ON es.book_id = b.id
-    LEFT JOIN book_sections bs ON bs.book_id = b.id
-    LEFT JOIN book_categories bc ON bc.book_id = b.id
-    LEFT JOIN categories c ON c.id = bc.category_id
-    WHERE ${visibleBookFilter(sql, "b")} AND ${queryFilter} AND ${categoryFilter}
-    GROUP BY b.id, es.total_opens_30d, es.unique_readers_30d, es.completions_30d
-    ORDER BY ${orderBy}
-    LIMIT ${pageSize}
-    OFFSET ${offset}
+      p.slug,
+      p.title,
+      p.original_author,
+      p.description,
+      p.cover_url,
+      p.word_count,
+      p.reading_time_minutes,
+      p.status,
+      p.total_opens_30d,
+      p.unique_readers_30d,
+      p.completions_30d,
+      p.popularity_score,
+      coalesce(cat.categories, ARRAY[]::text[]) AS categories,
+      coalesce(sec.section_count, 0)::int AS section_count
+    FROM page p
+    LEFT JOIN LATERAL (
+      SELECT array_agg(c.name ORDER BY c.name)::text[] AS categories
+      FROM book_categories bc
+      JOIN categories c ON c.id = bc.category_id
+      WHERE bc.book_id = p.id
+    ) cat ON true
+    LEFT JOIN LATERAL (
+      SELECT count(*)::int AS section_count
+      FROM book_sections bs
+      WHERE bs.book_id = p.id
+    ) sec ON true
+    ORDER BY ${orderBy.replaceAll("b.", "p.")}
   `;
   return {
     items: rows,
