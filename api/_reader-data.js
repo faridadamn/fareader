@@ -94,6 +94,11 @@ export async function loadBooks(url) {
     : sort === "title"
       ? sql`b.title`
       : sql`popularity_score DESC, unique_readers_30d DESC, total_opens_30d DESC, b.title`;
+  const pageOrderBy = sort === "newest"
+    ? sql`p.created_at DESC, p.title`
+    : sort === "title"
+      ? sql`p.title`
+      : sql`p.popularity_score DESC, p.unique_readers_30d DESC, p.total_opens_30d DESC, p.title`;
   const pattern = `%${query}%`;
   const queryFilter = query
     ? sql`(
@@ -188,7 +193,7 @@ export async function loadBooks(url) {
       FROM book_sections bs
       WHERE bs.book_id = p.id
     ) sec ON true
-    ORDER BY ${orderBy.replaceAll("b.", "p.")}
+    ORDER BY ${pageOrderBy}
   `;
   return {
     items: rows,
